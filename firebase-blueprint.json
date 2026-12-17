@@ -1,0 +1,357 @@
+{
+  "entities": {
+    "Lead": {
+      "title": "Lead",
+      "description": "Cadastro de lead comercial, empresarial B2B, download de material gratuito, contato ou newsletter com registro de consentimento LGPD.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Nome completo do contato"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "E-mail do contato"
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "description": "Telefone ou WhatsApp"
+        },
+        "company": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140,
+          "description": "Empresa ou organização (opcional para pessoa física)"
+        },
+        "cnpj": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "description": "CNPJ opcional para solicitações corporativas"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Cidade e estado"
+        },
+        "interest": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Área ou solução de interesse"
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["commercial", "b2b", "material", "contact", "newsletter"],
+          "description": "Origem do formulário de conversão"
+        },
+        "sourceSlug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Identificador da página ou isca digital"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1500,
+          "description": "Observações ou detalhes da solicitação"
+        },
+        "lgpdConsent": {
+          "type": "boolean",
+          "description": "Aceite explícito da Política de Privacidade e LGPD"
+        },
+        "lgpdPolicyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Versão do termo LGPD aceito"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted", "qualified", "converted", "unsubscribed"],
+          "description": "Estágio do lead no funil"
+        },
+        "crmSynced": {
+          "type": "boolean",
+          "description": "Indica se o lead foi exportado ou enviado ao CRM"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na criação"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na atualização"
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "interest",
+        "sourceType",
+        "sourceSlug",
+        "lgpdConsent",
+        "lgpdPolicyVersion",
+        "status",
+        "crmSynced",
+        "createdAt"
+      ]
+    },
+    "OptOutRequest": {
+      "title": "OptOutRequest",
+      "description": "Solicitação de descadastramento e revogação de consentimento LGPD.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "E-mail a descadastrar"
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "description": "WhatsApp opcional a descadastrar"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Motivo opcional do descadastramento"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "processed"],
+          "description": "Situação do descadastramento"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na criação"
+        }
+      },
+      "required": ["email", "status", "createdAt"]
+    },
+    "ConversionEvent": {
+      "title": "ConversionEvent",
+      "description": "Evento anônimo de conversão para acompanhamento de funil no painel administrativo.",
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "lead_submit",
+            "material_download",
+            "whatsapp_click",
+            "newsletter_submit",
+            "opt_out"
+          ],
+          "description": "Tipo de evento de conversão"
+        },
+        "pagePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Rota onde ocorreu a interação"
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Identificador do botão, formulário ou material"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor"
+        }
+      },
+      "required": ["eventType", "pagePath", "targetId", "createdAt"]
+    },
+    "OfficialMaterial": {
+      "title": "OfficialMaterial",
+      "description": "Espaço oficial para inserção dos arquivos e guias gratuitos da Coopersilício.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_official_file", "published"]
+        },
+        "officialUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slug", "title", "status", "updatedAt"]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "Comunicado, notícia ou artigo oficial inserido pela equipe Coopersilício.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "publishedAtLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "content": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slug", "title", "category", "status", "updatedAt"]
+    },
+    "CrmSettings": {
+      "title": "CrmSettings",
+      "description": "Configuração administrativa para integração futura com CRM via Webhook.",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["none", "rd_station", "hubspot", "pipedrive", "custom_webhook"]
+        },
+        "webhookUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "apiHeaderName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["provider", "enabled", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registro de administradores autorizados a acessar o painel de leads e conversões.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Leads capturados pelos formulários do portal. Escrita pública validada; leitura e gestão exclusivas do administrador."
+    },
+    "/optOuts/{optOutId}": {
+      "schema": { "$ref": "#/entities/OptOutRequest" },
+      "description": "Solicitações de descadastramento LGPD. Escrita pública validada; leitura e baixa exclusivas do administrador."
+    },
+    "/conversionEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/ConversionEvent" },
+      "description": "Eventos anônimos de conversão para métricas do painel administrativo."
+    },
+    "/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/OfficialMaterial" },
+      "description": "Metadados e links oficiais das iscas digitais gratuitas."
+    },
+    "/blogPosts/{postId}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "Notícias e artigos oficiais da Coopersilício."
+    },
+    "/crmSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/CrmSettings" },
+      "description": "Configuração de integração futura com CRM."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administradores autorizados."
+    }
+  }
+}

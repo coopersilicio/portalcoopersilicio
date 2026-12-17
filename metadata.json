@@ -1,0 +1,6 @@
+{
+  "name": "Portal Coopersilício",
+  "description": "Portal institucional da Coopersilício focado em reciclagem de eletroeletrônicos, economia circular, gestão ESG, educação ambiental e captação de leads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

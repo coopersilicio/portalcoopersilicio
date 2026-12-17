@@ -1,0 +1,232 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'contatocoopersilicio@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 160 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // Lead Validation Blueprint
+    function isValidLeadBase(data) {
+      return data.keys().hasAll([
+          'name', 'email', 'interest', 'sourceType', 'sourceSlug',
+          'lgpdConsent', 'lgpdPolicyVersion', 'status', 'crmSynced', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'email', 'whatsapp', 'company', 'cnpj', 'city',
+          'interest', 'sourceType', 'sourceSlug', 'message',
+          'lgpdConsent', 'lgpdPolicyVersion', 'status', 'crmSynced',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        isValidEmail(data.email) &&
+        (!('whatsapp' in data) || isValidOptionalString(data.whatsapp, 32)) &&
+        (!('company' in data) || isValidOptionalString(data.company, 140)) &&
+        (!('cnpj' in data) || isValidOptionalString(data.cnpj, 24)) &&
+        (!('city' in data) || isValidOptionalString(data.city, 100)) &&
+        data.interest is string && data.interest.size() >= 2 && data.interest.size() <= 160 &&
+        data.sourceType in ['commercial', 'b2b', 'material', 'contact', 'newsletter'] &&
+        data.sourceSlug is string && data.sourceSlug.size() >= 1 && data.sourceSlug.size() <= 100 &&
+        (!('message' in data) || isValidOptionalString(data.message, 1500)) &&
+        data.lgpdConsent is bool &&
+        data.lgpdPolicyVersion is string && data.lgpdPolicyVersion.size() >= 1 && data.lgpdPolicyVersion.size() <= 20 &&
+        data.status in ['new', 'contacted', 'qualified', 'converted', 'unsubscribed'] &&
+        data.crmSynced is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLeadCreate(data) {
+      return isValidLeadBase(data) &&
+        data.lgpdConsent == true &&
+        data.status == 'new' &&
+        data.crmSynced == false &&
+        data.createdAt == request.time &&
+        (!('updatedAt' in data));
+    }
+
+    function isValidLeadUpdate(data) {
+      return isValidLeadBase(data) &&
+        data.createdAt == existing().createdAt &&
+        'updatedAt' in data && data.updatedAt == request.time;
+    }
+
+    // OptOut Validation Blueprint
+    function isValidOptOutBase(data) {
+      return data.keys().hasAll(['email', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'whatsapp', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+        isValidEmail(data.email) &&
+        (!('whatsapp' in data) || isValidOptionalString(data.whatsapp, 32)) &&
+        (!('reason' in data) || isValidOptionalString(data.reason, 500)) &&
+        data.status in ['pending', 'processed'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOptOutCreate(data) {
+      return isValidOptOutBase(data) &&
+        data.status == 'pending' &&
+        data.createdAt == request.time &&
+        (!('updatedAt' in data));
+    }
+
+    function isValidOptOutUpdate(data) {
+      return isValidOptOutBase(data) &&
+        data.createdAt == existing().createdAt &&
+        'updatedAt' in data && data.updatedAt == request.time;
+    }
+
+    // ConversionEvent Validation Blueprint
+    function isValidConversionEvent(data) {
+      return data.keys().hasAll(['eventType', 'pagePath', 'targetId', 'createdAt']) &&
+        data.keys().hasOnly(['eventType', 'pagePath', 'targetId', 'createdAt']) &&
+        data.eventType in ['lead_submit', 'material_download', 'whatsapp_click', 'newsletter_submit', 'opt_out'] &&
+        data.pagePath is string && data.pagePath.size() >= 1 && data.pagePath.size() <= 120 &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 100 &&
+        data.createdAt == request.time;
+    }
+
+    // OfficialMaterial Validation Blueprint
+    function isValidMaterial(data) {
+      return data.keys().hasAll(['slug', 'title', 'status', 'updatedAt']) &&
+        data.keys().hasOnly(['slug', 'title', 'subtitle', 'summary', 'status', 'officialUrl', 'updatedAt']) &&
+        isValidId(data.slug) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 160 &&
+        (!('subtitle' in data) || isValidOptionalString(data.subtitle, 240)) &&
+        (!('summary' in data) || isValidOptionalString(data.summary, 1200)) &&
+        data.status in ['pending_official_file', 'published'] &&
+        (!('officialUrl' in data) || (isValidOptionalString(data.officialUrl, 500) && (data.officialUrl == '' || data.officialUrl.matches('^https?://.*')))) &&
+        data.updatedAt == request.time;
+    }
+
+    // BlogPost Validation Blueprint
+    function isValidBlogPost(data) {
+      return data.keys().hasAll(['slug', 'title', 'category', 'status', 'updatedAt']) &&
+        data.keys().hasOnly(['slug', 'title', 'category', 'publishedAtLabel', 'excerpt', 'content', 'status', 'updatedAt']) &&
+        isValidId(data.slug) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        (!('publishedAtLabel' in data) || isValidOptionalString(data.publishedAtLabel, 40)) &&
+        (!('excerpt' in data) || isValidOptionalString(data.excerpt, 400)) &&
+        (!('content' in data) || isValidOptionalString(data.content, 8000)) &&
+        data.status in ['draft', 'published'] &&
+        data.updatedAt == request.time;
+    }
+
+    // CrmSettings Validation Blueprint
+    function isValidCrmSettings(data) {
+      return data.keys().hasAll(['provider', 'enabled', 'updatedAt']) &&
+        data.keys().hasOnly(['provider', 'webhookUrl', 'apiHeaderName', 'enabled', 'updatedAt']) &&
+        data.provider in ['none', 'rd_station', 'hubspot', 'pipedrive', 'custom_webhook'] &&
+        (!('webhookUrl' in data) || (isValidOptionalString(data.webhookUrl, 500) && (data.webhookUrl == '' || data.webhookUrl.matches('^https://.*')))) &&
+        (!('apiHeaderName' in data) || isValidOptionalString(data.apiHeaderName, 80)) &&
+        data.enabled is bool &&
+        data.updatedAt == request.time;
+    }
+
+    // AdminUser Validation Blueprint
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        isValidEmail(data.email) &&
+        data.role == 'admin' &&
+        data.createdAt == request.time;
+    }
+
+    // Collections
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(leadId) && isValidLeadCreate(incoming());
+      allow update: if isValidId(leadId) && isAdmin() && isValidLeadUpdate(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'crmSynced', 'updatedAt']);
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    match /optOuts/{optOutId} {
+      allow get: if isValidId(optOutId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(optOutId) && isValidOptOutCreate(incoming());
+      allow update: if isValidId(optOutId) && isAdmin() && isValidOptOutUpdate(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(optOutId) && isAdmin();
+    }
+
+    match /conversionEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidConversionEvent(incoming());
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    match /materials/{materialId} {
+      allow get: if isValidId(materialId);
+      allow list: if true;
+      allow create: if isValidId(materialId) && isAdmin() && isValidMaterial(incoming());
+      allow update: if isValidId(materialId) && isAdmin() && isValidMaterial(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'summary', 'status', 'officialUrl', 'updatedAt']);
+      allow delete: if isValidId(materialId) && isAdmin();
+    }
+
+    match /blogPosts/{postId} {
+      allow get: if isValidId(postId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isValidId(postId) && isAdmin() && isValidBlogPost(incoming());
+      allow update: if isValidId(postId) && isAdmin() && isValidBlogPost(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'publishedAtLabel', 'excerpt', 'content', 'status', 'updatedAt']);
+      allow delete: if isValidId(postId) && isAdmin();
+    }
+
+    match /crmSettings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId) && isAdmin() && isValidCrmSettings(incoming());
+      allow update: if isValidId(settingId) && isAdmin() && isValidCrmSettings(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['provider', 'webhookUrl', 'apiHeaderName', 'enabled', 'updatedAt']);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming());
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+  }
+}
